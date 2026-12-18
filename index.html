@@ -48,7 +48,6 @@ small{color:var(--mu);display:block;margin-top:24px;font-size:13px}
 <div class="hd"><div class="lg">F</div><div><h1>FBLoad</h1><p class="s">Downloader video dan foto Facebook</p></div></div>
 <div class="ch"><span>Video HD</span><span>Foto</span><span>1 link, anti error</span><span>Suara notifikasi</span></div>
 <div id="ks"></div>
-<div class="row"><button id="chk" class="g">Periksa link</button></div>
 <div class="sv"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="snd" checked style="width:auto"> Suara aktif</label></div>
 <small>Unduh hanya konten milik sendiri atau yang diizinkan pemiliknya. Video privat tidak bisa diambil.</small>
 </main>
@@ -62,7 +61,7 @@ var APIS=[
   "https://api.nekolabs.web.id/dwn/facebook?url="
 ];
 var PROXIES=["https://api.allorigins.win/raw?url=","https://api.codetabs.com/v1/proxy?quest="];
-var ks=document.getElementById("ks"),snd=document.getElementById("snd"),chk=document.getElementById("chk");
+var ks=document.getElementById("ks"),snd=document.getElementById("snd");
 
 // Satu kolom saja
 var b=document.createElement("div");b.className="k";
@@ -222,11 +221,10 @@ function show(items){
 async function check(){
   var v=inp.value.trim(),t=++tok;
   b.querySelector(".res").innerHTML="";
-  if(!v){prog(null,"");chk.disabled=false;return}
+  if(!v){prog(null,"");return}
   if(!/^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch)\//i.test(v)){
     prog(100,"Ini bukan link Facebook.","er");say("Ini bukan link Facebook");return;
   }
-  chk.disabled=true;
   prog(10,"Format link benar, memeriksa...");
   try{
     var urls=await fetchLinks(v,function(p,s){if(t===tok)prog(p,s)});
@@ -239,14 +237,12 @@ async function check(){
       say("Error. "+e.message);
     }
   }
-  if(t===tok)chk.disabled=false;
 }
 
 b.querySelector(".x").onclick=function(){
-  clearTimeout(timer);tok++;inp.value="";b.querySelector(".res").innerHTML="";prog(null,"");chk.disabled=false;
+  clearTimeout(timer);tok++;inp.value="";b.querySelector(".res").innerHTML="";prog(null,"");
   if(window.speechSynthesis)speechSynthesis.cancel();
 };
-chk.onclick=check;
 
 // Cek otomatis begitu link ditempel atau diketik (asal sudah berbentuk link Facebook)
 var FB=/^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch)\/\S{4,}/i;
