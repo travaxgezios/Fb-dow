@@ -54,9 +54,12 @@ small{color:var(--mu);display:block;margin-top:24px;font-size:13px}
 <script>
 // Isi dengan alamat Worker milikmu kalau punya, contoh: "https://fbload.namamu.workers.dev/?url="
 var WORKER="";
-// Satu server saja. Mau tambah cadangan: tambahkan alamat lain di dalam daftar ini.
+// Semua server dicoba bersamaan, yang pertama berhasil dipakai.
 var APIS=[
-  "https://api.siputzx.my.id/api/d/facebook?url="
+  "https://api.ryzumi.vip/api/downloader/fbdl?url=",
+  "https://api.siputzx.my.id/api/d/facebook?url=",
+  "https://api.agatz.xyz/api/facebook?url=",
+  "https://api.nekolabs.web.id/dwn/facebook?url="
 ];
 var PROXIES=["https://api.allorigins.win/raw?url=","https://api.codetabs.com/v1/proxy?quest="];
 var ks=document.getElementById("ks"),snd=document.getElementById("snd");
