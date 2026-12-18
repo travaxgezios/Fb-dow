@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>FBLoad - Download Video dan Foto Facebook</title>
-<meta name="claude:search" content="Website pengunduh video dan foto Facebook dengan 5 kolom link. Tempel link, ada persen pengecekan link dan persen unduhan, lalu simpan video atau foto. Ada suara yang memberi tahu saat link siap diunduh atau saat error. Tampilan gelap dengan aksen neon cyan dan magenta.">
 <meta name="theme-color" content="#060914">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -40,6 +39,9 @@ button:disabled{opacity:.45;box-shadow:none}
 .pb.ind i{width:40%!important;animation:mv 1s linear infinite}
 @keyframes mv{0%{margin-left:-40%}100%{margin-left:100%}}
 .st{display:flex;justify-content:space-between;gap:8px}
+.st.wr{color:#ffc933;text-shadow:0 0 8px rgba(255,201,51,.5)}
+.pb.wr i{width:100%;background:#ffc933;box-shadow:0 0 10px #ffc933}
+.dt{white-space:pre-line;font-size:12px;color:var(--mu);margin-top:6px}
 .st b{font-weight:700;color:var(--c1)}
 small{color:var(--mu);display:block;margin-top:24px;font-size:13px}
 </style>
@@ -70,14 +72,14 @@ for(var i=0;i<N;i++){
   ks.appendChild(d);boxes.push(d);
 }
 
-// p: 0-100 persen, -1 animasi (ukuran tidak diketahui), null kosong. c: "ok" atau "er"
+// p: 0-100 persen, -1 animasi (ukuran tidak diketahui), null kosong. c: "ok", "er", atau "wr"
 function prog(b,p,t,c){
   var pb=b.querySelector(".pb"),st=b.querySelector(".st");
   pb.className="pb"+(c?" "+c:"")+(p!==null&&p<0?" ind":"");
   pb.querySelector("i").style.width=(p===null||p<0)?"0":p+"%";
   st.className="st"+(c?" "+c:"");
   st.children[0].textContent=t||"";
-  st.children[1].textContent=(p===null||p<0||c==="er")?"":Math.round(p)+"%";
+  st.children[1].textContent=(p===null||p<0||c==="er"||c==="wr")?"":Math.round(p)+"%";
 }
 
 function say(t){
@@ -99,21 +101,32 @@ function scan(o,acc){
 }
 function kind(u){return /\.(jpe?g|png|webp)(\?|$)/i.test(u)?"foto":"video"}
 
+var PROXY="https://corsproxy.io/?url=";
+async function tryApi(url){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
+  try{
+    var r=await fetch(url,{signal:c.signal});
+    if(!r.ok)return {e:"HTTP "+r.status};
+    var j=await r.json();
+    var urls=scan(j,[]).filter(function(v,x,a){return a.indexOf(v)===x});
+    return urls.length?{u:urls}:{e:"tidak ada video di balasan"};
+  }catch(e){return {n:1,e:e.name==="AbortError"?"waktu habis":"tidak terhubung atau diblokir browser"}}
+  finally{clearTimeout(t)}
+}
+
 async function fetchLinks(link,onp){
-  var err="";
+  var log=[],L=encodeURIComponent(link);
   for(var i=0;i<APIS.length;i++){
     onp(25+i*(65/APIS.length),"Memeriksa link (server "+(i+1)+" dari "+APIS.length+")...");
-    var c=new AbortController(),t=setTimeout(function(){c.abort()},10000);
-    try{
-      var r=await fetch(APIS[i]+encodeURIComponent(link),{signal:c.signal});
-      var j=await r.json();
-      var urls=scan(j,[]).filter(function(v,x,a){return a.indexOf(v)===x});
-      if(urls.length){clearTimeout(t);return urls}
-      err="Tidak ada media di respons API.";
-    }catch(e){err="Semua API tidak bisa dihubungi."}
-    clearTimeout(t);
+    var api=APIS[i]+L,r=await tryApi(api);
+    if(r.n){
+      var r2=await tryApi(PROXY+encodeURIComponent(api));
+      if(r2.u)r=r2;else r.e+=" / lewat proxy: "+r2.e;
+    }
+    if(r.u)return r.u;
+    log.push("Server "+(i+1)+": "+r.e);
   }
-  throw new Error(err||"Gagal mengambil.");
+  var er=new Error("Semua server gagal.");er.detail=log.join("\n");throw er;
 }
 
 async function save(u,btn,b){
@@ -153,12 +166,28 @@ function show(b,urls,n){
   res.appendChild(row);res.appendChild(pv);
 }
 
+// Kunci link: abaikan www, m., garis miring akhir, dan parameter pelacak
+function norm(v){
+  try{
+    var u=new URL(v),h=u.hostname.replace(/^(www|m|web|mbasic)\./,"");
+    var p=u.pathname.replace(/\/+$/,""),q=u.searchParams.get("v");
+    return h+p+(q?"?v="+q:"");
+  }catch(e){return v}
+}
+
 async function check(b){
   var n=boxes.indexOf(b)+1,v=b.querySelector("input").value.trim(),tok=b._t=(b._t||0)+1;
-  b.querySelector(".res").innerHTML="";saves[n-1]=null;
+  b.querySelector(".res").innerHTML="";saves[n-1]=null;b._dup=false;b._k=v?norm(v):"";
   if(!v){prog(b,null,"");all.disabled=!saves.some(Boolean);return false}
   if(!/^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch)\//i.test(v)){
     prog(b,100,"Ini bukan link Facebook.","er");say("Link ke "+n+" bukan link Facebook");return false;
+  }
+  var twin=boxes.filter(function(x,i){return x!==b&&x._k===b._k&&!x._dup&&(i<n-1||saves[i])})[0];
+  if(twin){
+    b._dup=true;
+    prog(b,100,"Link sama dengan kolom "+(boxes.indexOf(twin)+1)+", cukup satu yang diunduh.","wr");
+    say("Link ke "+n+" sama dengan kolom "+(boxes.indexOf(twin)+1));
+    all.disabled=!saves.some(Boolean);return false;
   }
   prog(b,10,"Format link benar, memeriksa...");
   var ok=false;
@@ -167,7 +196,11 @@ async function check(b){
     if(tok!==b._t)return false;
     show(b,urls,n);prog(b,100,"Link benar, siap diunduh.","ok");say("Link ke "+n+" siap diunduh");ok=true;
   }catch(e){
-    if(tok===b._t){prog(b,100,"Error: "+e.message,"er");say("Link ke "+n+" error. "+e.message)}
+    if(tok===b._t){
+      prog(b,100,"Error: "+e.message,"er");
+      if(e.detail){var dt=document.createElement("div");dt.className="dt";dt.textContent=e.detail;b.querySelector(".res").appendChild(dt)}
+      say("Link ke "+n+" error. "+e.message);
+    }
   }
   all.disabled=!saves.some(Boolean);
   return ok;
