@@ -152,12 +152,13 @@ async function runApi(api,nv){
 
 // Semua server dicoba bersamaan, yang pertama berhasil dipakai
 function fetchLinks(link,onp){
-  var L=encodeURIComponent(link),nv=isVidLink(link),log=[],total=APIS.length,left=total;
+  var L=encodeURIComponent(link),nv=isVidLink(link),log=[],total=APIS.length,left=total,fin=0;
   onp(25,"Memeriksa link...");
   return new Promise(function(resolve,reject){
     APIS.forEach(function(a,i){
       runApi(a+L,nv).then(function(r){
-        if(r.u){resolve(r.u);return}
+        if(fin)return;
+        if(r.u){fin=1;resolve(r.u);return}
         log[i]="Server "+(i+1)+": "+r.e;left--;
         onp(25+65*(total-left)/total,"Memeriksa link...");
         if(!left){
