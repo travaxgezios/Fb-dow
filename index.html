@@ -54,11 +54,9 @@ small{color:var(--mu);display:block;margin-top:24px;font-size:13px}
 <script>
 // Isi dengan alamat Worker milikmu kalau punya, contoh: "https://fbload.namamu.workers.dev/?url="
 var WORKER="";
+// Satu server saja. Mau tambah cadangan: tambahkan alamat lain di dalam daftar ini.
 var APIS=[
-  "https://api.ryzumi.vip/api/downloader/fbdl?url=",
-  "https://api.siputzx.my.id/api/d/facebook?url=",
-  "https://api.agatz.xyz/api/facebook?url=",
-  "https://api.nekolabs.web.id/dwn/facebook?url="
+  "https://api.siputzx.my.id/api/d/facebook?url="
 ];
 var PROXIES=["https://api.allorigins.win/raw?url=","https://api.codetabs.com/v1/proxy?quest="];
 var ks=document.getElementById("ks"),snd=document.getElementById("snd");
@@ -134,6 +132,8 @@ async function tryApi(url,needVid){
 // Satu server: langsung dulu, kalau diblokir browser lanjut lewat proxy
 async function runApi(api,nv){
   var r=await tryApi(api,nv);
+  // Server sibuk (HTTP 5xx): coba lagi sampai 2 kali
+  for(var k=0;k<2&&r.e&&/^HTTP 5/.test(r.e);k++){await new Promise(function(z){setTimeout(z,1500)});r=await tryApi(api,nv)}
   for(var i=0;r.n&&i<PROXIES.length;i++){
     var r2=await tryApi(PROXIES[i]+encodeURIComponent(api),nv);
     if(r2.u)return r2;
