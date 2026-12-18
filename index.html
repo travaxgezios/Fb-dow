@@ -61,7 +61,7 @@ var APIS=[
   "https://api.agatz.xyz/api/facebook?url=",
   "https://api.nekolabs.web.id/dwn/facebook?url="
 ];
-var PROXIES=["https://corsproxy.io/?url=","https://api.allorigins.win/raw?url=","https://api.codetabs.com/v1/proxy?quest="];
+var PROXIES=["https://api.allorigins.win/raw?url=","https://api.codetabs.com/v1/proxy?quest="];
 var ks=document.getElementById("ks"),snd=document.getElementById("snd"),chk=document.getElementById("chk");
 
 // Satu kolom saja
@@ -248,11 +248,15 @@ b.querySelector(".x").onclick=function(){
 };
 chk.onclick=check;
 
-// Cek otomatis saat link ditempel (kalau diketik, pakai tombol Periksa link)
-inp.addEventListener("input",function(e){
+// Cek otomatis begitu link ditempel atau diketik (asal sudah berbentuk link Facebook)
+var FB=/^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.com|fb\.watch)\/\S{4,}/i;
+function auto(){
   clearTimeout(timer);
-  if(e.inputType==="insertFromPaste")timer=setTimeout(check,100);
-});
+  if(FB.test(inp.value.trim()))timer=setTimeout(check,300);
+}
+inp.addEventListener("input",auto);
+inp.addEventListener("paste",function(){setTimeout(auto,50)});
+inp.addEventListener("change",auto);
 </script>
 </body>
 </html>
