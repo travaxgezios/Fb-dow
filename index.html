@@ -25,7 +25,7 @@ button:active{transform:scale(.97)}
 button.g{background:transparent;color:var(--c2);border:1px solid var(--c2);box-shadow:0 0 12px rgba(255,43,214,.3)}
 button:disabled{opacity:.45;box-shadow:none}
 .top{display:flex;gap:10px}
-#go{flex:1}
+#all{flex:1}
 .st{font-size:14px;margin:6px 2px 0;color:var(--mu)}
 .ok{color:#39ff88;text-shadow:0 0 8px rgba(57,255,136,.6)}.er{color:#ff4d6d;text-shadow:0 0 8px rgba(255,77,109,.5)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -43,6 +43,10 @@ button:disabled{opacity:.45;box-shadow:none}
 .pb.wr i{width:100%;background:#ffc933;box-shadow:0 0 10px #ffc933}
 .dt{white-space:pre-line;font-size:12px;color:var(--mu);margin-top:6px}
 .st b{font-weight:700;color:var(--c1)}
+.ir{display:flex;gap:8px}
+.ir input{flex:1;min-width:0}
+button.x{background:transparent;color:#ff4d6d;border:1px solid #ff4d6d;box-shadow:0 0 10px rgba(255,77,109,.3);padding:0 16px;font-size:18px}
+#clr{padding:9px 14px;font-size:14px}
 small{color:var(--mu);display:block;margin-top:24px;font-size:13px}
 </style>
 </head>
@@ -51,8 +55,8 @@ small{color:var(--mu);display:block;margin-top:24px;font-size:13px}
 <div class="hd"><div class="lg">F</div><div><h1>FBLoad</h1><p class="s">Downloader video dan foto Facebook</p></div></div>
 <div class="ch"><span>Video HD</span><span>Foto</span><span>5 link sekaligus</span><span>Suara notifikasi</span></div>
 <div id="ks"></div>
-<div class="top"><button id="go">Ambil</button><button id="all" class="g" disabled>Simpan semua</button></div>
-<label class="sv"><input type="checkbox" id="snd" checked style="width:auto"> Suara aktif</label>
+<div class="top"><button id="all" class="g" disabled>Simpan semua</button></div>
+<div class="sv" style="justify-content:space-between"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="snd" checked style="width:auto"> Suara aktif</label><button id="clr" class="x">Hapus semua</button></div>
 <small>Unduh hanya konten milik sendiri atau yang diizinkan pemiliknya. Video privat tidak bisa diambil.</small>
 </main>
 <script>
@@ -63,12 +67,12 @@ var APIS=[
   "https://api.agatz.xyz/api/facebook?url=",
   "https://api.nekolabs.web.id/dwn/facebook?url="
 ];
-var N=5,ks=document.getElementById("ks"),go=document.getElementById("go"),all=document.getElementById("all"),snd=document.getElementById("snd");
+var N=5,ks=document.getElementById("ks"),all=document.getElementById("all"),snd=document.getElementById("snd");
 var boxes=[],saves=[];
 
 for(var i=0;i<N;i++){
   var d=document.createElement("div");d.className="k";
-  d.innerHTML='<input type="url" inputmode="url" placeholder="Link Facebook '+(i+1)+'"><div class="pb"><i></i></div><div class="st"><span></span><b></b></div><div class="res"></div>';
+  d.innerHTML='<div class="ir"><input type="url" inputmode="url" placeholder="Link Facebook '+(i+1)+'"><button class="x" title="Hapus link">✕</button></div><div class="pb"><i></i></div><div class="st"><span></span><b></b></div><div class="res"></div>';
   ks.appendChild(d);boxes.push(d);
 }
 
@@ -92,35 +96,56 @@ function say(t){
 }
 if(window.speechSynthesis)speechSynthesis.getVoices();
 
-function scan(o,acc){
+function scan(o,acc,key){
   if(!o)return acc;
-  if(typeof o==="string"){
-    if(/^https?:\/\//.test(o)&&/\.(mp4|jpe?g|png|webp)|video|fbcdn/i.test(o))acc.push(o);
-  }else if(typeof o==="object"){for(var k in o)scan(o[k],acc)}
+  if(typeof o==="string"){if(/^https?:\/\//.test(o))acc.push({u:o,k:key||""})}
+  else if(typeof o==="object"){
+    var ctx=["quality","resolution","label","format","type","name"].map(function(f){var x=o[f];return typeof x==="string"||typeof x==="number"?x:""}).join(" ");
+    for(var k in o)scan(o[k],acc,(key||"")+"."+k+" "+ctx);
+  }
   return acc;
 }
-function kind(u){return /\.(jpe?g|png|webp)(\?|$)/i.test(u)?"foto":"video"}
+function kind(u){return /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u)?"foto":"video"}
+function isVidLink(l){return /\/(videos?|reels?|watch|share\/[vr])\b|fb\.watch|[?&]v=/i.test(l)}
+
+// Pisahkan video (kualitas HD didahulukan) dari gambar pratinjau
+function pick(list){
+  var seen={},v=[],im=[];
+  list.forEach(function(x){
+    if(seen[x.u])return;seen[x.u]=1;
+    var h=x.u.replace(/^https?:\/\/([^\/?#]+).*/,"$1");
+    if(/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/i.test(h))return;
+    if(/\.(jpe?g|png|webp|gif)(\?|$)/i.test(x.u)||/thumb|image|cover|poster|preview|avatar|picture/i.test(x.k)){im.push({u:x.u,q:""});return}
+    if(/\.(mp4|webm|mov|m4v)(\?|$)|video|fbcdn/i.test(x.u)||/hd|sd|video|play|mp4|download|source|src|url|link/i.test(x.k)){
+      var r=/hd|high|1080|720/i.test(x.k)?0:/sd|low|480|360|240/i.test(x.k)?2:1;
+      v.push({u:x.u,q:r===0?"HD":r===2?"SD":"",r:r});
+    }
+  });
+  v.sort(function(a,b){return a.r-b.r});
+  return {v:v,im:im};
+}
 
 var PROXY="https://corsproxy.io/?url=";
-async function tryApi(url){
+async function tryApi(url,needVid){
   var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
   try{
     var r=await fetch(url,{signal:c.signal});
     if(!r.ok)return {e:"HTTP "+r.status};
-    var j=await r.json();
-    var urls=scan(j,[]).filter(function(v,x,a){return a.indexOf(v)===x});
-    return urls.length?{u:urls}:{e:"tidak ada video di balasan"};
+    var p=pick(scan(await r.json(),[]));
+    if(p.v.length)return {u:p.v};
+    if(!needVid&&p.im.length)return {u:p.im};
+    return {e:p.im.length?"hanya gambar pratinjau, video tidak ditemukan":"tidak ada media di balasan"};
   }catch(e){return {n:1,e:e.name==="AbortError"?"waktu habis":"tidak terhubung atau diblokir browser"}}
   finally{clearTimeout(t)}
 }
 
 async function fetchLinks(link,onp){
-  var log=[],L=encodeURIComponent(link);
+  var log=[],L=encodeURIComponent(link),nv=isVidLink(link);
   for(var i=0;i<APIS.length;i++){
     onp(25+i*(65/APIS.length),"Memeriksa link (server "+(i+1)+" dari "+APIS.length+")...");
-    var api=APIS[i]+L,r=await tryApi(api);
+    var api=APIS[i]+L,r=await tryApi(api,nv);
     if(r.n){
-      var r2=await tryApi(PROXY+encodeURIComponent(api));
+      var r2=await tryApi(PROXY+encodeURIComponent(api),nv);
       if(r2.u)r=r2;else r.e+=" / lewat proxy: "+r2.e;
     }
     if(r.u)return r.u;
@@ -153,16 +178,17 @@ async function save(u,btn,b){
   btn.disabled=false;
 }
 
-function show(b,urls,n){
+function show(b,items,n){
   var res=b.querySelector(".res"),row=document.createElement("div");row.className="row";res.innerHTML="";
-  urls.slice(0,6).forEach(function(u,i){
-    var bt=document.createElement("button");
-    bt.textContent="Simpan "+kind(u)+" "+(i+1);
+  items.slice(0,6).forEach(function(it,i){
+    var u=it.u,bt=document.createElement("button");
+    bt.textContent="Simpan "+kind(u)+(it.q?" "+it.q:" "+(i+1));
     bt.onclick=function(){save(u,bt,b)};row.appendChild(bt);
     if(i===0)saves[n-1]=function(){return save(u,bt,b)};
   });
-  var first=urls[0],pv=document.createElement(kind(first)==="foto"?"img":"video");
-  pv.src=first;pv.className="pv";if(pv.tagName==="VIDEO")pv.controls=true;
+  var first=items[0].u,pv=document.createElement(kind(first)==="foto"?"img":"video");
+  pv.src=first;pv.className="pv";
+  if(pv.tagName==="VIDEO"){pv.controls=true;pv.playsInline=true;pv.preload="metadata"}
   res.appendChild(row);res.appendChild(pv);
 }
 
@@ -206,20 +232,27 @@ async function check(b){
   return ok;
 }
 
+function clearBox(b,skip){
+  var old=b._k,n=boxes.indexOf(b)+1;
+  clearTimeout(b._d);b._t=(b._t||0)+1;
+  b.querySelector("input").value="";b.querySelector(".res").innerHTML="";
+  saves[n-1]=null;b._k="";b._dup=false;prog(b,null,"");
+  if(!skip){
+    all.disabled=!saves.some(Boolean);
+    if(old)boxes.forEach(function(x){if(x!==b&&x._dup&&x._k===old)check(x)});
+  }
+}
+ks.addEventListener("click",function(e){var x=e.target.closest(".x");if(x)clearBox(x.closest(".k"))});
+document.getElementById("clr").onclick=function(){
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  boxes.forEach(function(b){clearBox(b,1)});saves=[];all.disabled=true;say("Semua link dihapus");
+};
+
 // Cek otomatis saat link ditempel atau diketik
 ks.addEventListener("input",function(e){
   var b=e.target.closest(".k");if(!b)return;
-  clearTimeout(b._d);b._d=setTimeout(function(){check(b)},700);
+  clearTimeout(b._d);b._d=setTimeout(function(){check(b)},e.inputType==="insertFromPaste"?100:700);
 });
-
-go.onclick=async function(){
-  if(window.speechSynthesis)speechSynthesis.cancel();
-  var f=boxes.filter(function(b){return b.querySelector("input").value.trim()});
-  if(!f.length){prog(boxes[0],100,"Tempel minimal satu link.","er");say("Tempel minimal satu link dulu");return}
-  go.disabled=true;
-  for(var j=0;j<f.length;j++){go.textContent="Memeriksa "+(j+1)+" dari "+f.length+"...";await check(f[j])}
-  go.disabled=false;go.textContent="Ambil";
-};
 
 all.onclick=async function(){
   all.disabled=true;
